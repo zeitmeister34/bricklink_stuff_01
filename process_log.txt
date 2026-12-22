@@ -1,3 +1,9 @@
-WHEEL-OBJ: Citroen_e_C3_2024.obj_6 faces 28800 z -0.0 - 63.4
+TARGET: cover Citroen_e_C3_2024.obj_5 faces 19584 z 17.8 - 45.6
+components: 28
+TARGET: tire Citroen_e_C3_2024.obj_6 faces 28800 z -0.0 - 63.4
 components: 24
-wheel groups: {'Citroen_e_C3_2024.obj_6': 24}
+TARGET: cover Citroen_e_C3_2024.obj_9 faces 16624 z 27.1 - 45.9
+components: 472
+GROUP: cover:Citroen_e_C3_2024.obj_5 -> 28 parts
+GROUP: tire:Citroen_e_C3_2024.obj_6 -> 24 parts
+GROUP: cover:Citroen_e_C3_2024.obj_9 -> 60 parts
