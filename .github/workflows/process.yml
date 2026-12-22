@@ -24,48 +24,50 @@ jobs:
           import json
           import os
 
-          import numpy as np
           import trimesh
 
           os.makedirs("input", exist_ok=True)
           os.makedirs("output", exist_ok=True)
 
-          inputs = [f for f in os.listdir("input") if f.lower().endswith((".obj", ".stl", ".ply"))]
-          reports = []
+          inputs = sorted(f for f in os.listdir("input") if f.lower().endswith((".obj", ".stl", ".ply")))
+          report = {"files": inputs, "wheels": {}}
+
           for name in inputs:
-              path = os.path.join("input", name)
-              loaded = trimesh.load(path)
+              loaded = trimesh.load(os.path.join("input", name))
               if isinstance(loaded, trimesh.Scene):
-                  items = list(loaded.geometry.items())
+                  geoms = loaded.geometry
               else:
-                  items = [(os.path.splitext(name)[0], loaded)]
-              geoms = {}
-              for gname, g in items:
-                  try:
-                      faces = int(len(g.faces))
-                      verts = int(len(g.vertices))
-                  except Exception:
-                      continue
-                  if faces == 0:
+                  geoms = {name: loaded}
+              for gname, g in geoms.items():
+                  if g is None or len(g.faces) == 0:
                       continue
                   b = g.bounds
-                  geoms[str(gname)] = {
-                      "vertices": verts,
-                      "faces": faces,
-                      "extents": [float(x) for x in g.extents],
-                      "bounds_min": [float(x) for x in b[0]],
-                      "bounds_max": [float(x) for x in b[1]],
-                  }
-              reports.append({"file": name, "num_objects": len(geoms), "objects": geoms})
+                  zmin, zmax = float(b[0][2]), float(b[1][2])
+                  faces = int(len(g.faces))
+                  wheel_like = zmin < 5.0 and 40.0 < zmax < 80.0 and faces > 5000
+                  if not wheel_like:
+                      continue
+                  print("WHEEL-OBJ:", gname, "faces", faces, "z", round(zmin, 1), "-", round(zmax, 1))
+                  parts = g.split(only_watertight=False)
+                  parts = sorted(parts, key=lambda m: -len(m.faces))
+                  print("components:", len(parts))
+                  comps = []
+                  for i, p in enumerate(parts[:60]):
+                      c = p.bounds
+                      comps.append({
+                          "i": i,
+                          "faces": int(len(p.faces)),
+                          "vertices": int(len(p.vertices)),
+                          "centroid": [round(float(x), 2) for x in p.centroid],
+                          "bounds_min": [round(float(x), 2) for x in c[0]],
+                          "bounds_max": [round(float(x), 2) for x in c[1]],
+                          "extents": [round(float(x), 2) for x in p.extents],
+                      })
+                  report["wheels"][gname] = comps
 
-          with open("output/inventory.json", "w") as fh:
-              json.dump(reports, fh, indent=1)
-          total = sum(r["num_objects"] for r in reports)
-          print("files:", len(reports), "objects total:", total)
-          for r in reports:
-              biggest = sorted(r["objects"].items(), key=lambda kv: -kv[1]["faces"])[:10]
-              for gname, info in biggest:
-                  print("BIG:", r["file"], "|", gname, "| faces:", info["faces"], "| extents:", [round(x, 2) for x in info["extents"]])
+          with open("output/wheels.json", "w") as fh:
+              json.dump(report, fh, indent=1)
+          print("wheel groups:", {k: len(v) for k, v in report["wheels"].items()})
           PYEOF
       - name: Collect and unzip inputs
         run: |
