@@ -24,14 +24,19 @@ jobs:
           import json
           import os
 
+          import numpy as np
           import trimesh
 
           os.makedirs("input", exist_ok=True)
           os.makedirs("output", exist_ok=True)
+          os.makedirs("output/final", exist_ok=True)
+
+          LDU = 0.4
+          TARGETS = {"18_0mm": 18.0 / 2.0, "17_7mm": 17.7 / 2.0}
+          BACK_PLANE_MM = 1.0 * LDU
 
           inputs = sorted(f for f in os.listdir("input") if f.lower().endswith((".obj", ".stl", ".ply")))
-          report = {"files": inputs, "groups": {}}
-
+          pieces = []
           for name in inputs:
               loaded = trimesh.load(os.path.join("input", name))
               if isinstance(loaded, trimesh.Scene):
@@ -44,39 +49,87 @@ jobs:
                   b = g.bounds
                   zmin, zmax = float(b[0][2]), float(b[1][2])
                   zc = (zmin + zmax) / 2.0
-                  faces = int(len(g.faces))
-                  tire_like = zmin < 5.0 and 40.0 < zmax < 80.0 and faces > 5000
-                  cover_like = 5.0 < zmin and zmax < 63.5 and 25.0 < zc < 40.0 and faces > 1000
-                  if not (tire_like or cover_like):
+                  cover_like = 5.0 < zmin and zmax < 63.5 and 25.0 < zc < 40.0 and len(g.faces) > 100
+                  if not cover_like:
                       continue
-                  kind = "tire" if tire_like else "cover"
-                  print("TARGET:", kind, gname, "faces", faces,
-                        "z", round(zmin, 1), "-", round(zmax, 1))
-                  parts = g.split(only_watertight=False)
-                  parts = sorted(parts, key=lambda m: -len(m.faces))
-                  print("components:", len(parts))
-                  comps = []
-                  for i, p in enumerate(parts[:60]):
-                      if len(p.faces) < 20:
-                          continue
-                      c = p.bounds
-                      ct = p.centroid
-                      comps.append({
-                          "i": i,
-                          "faces": int(len(p.faces)),
-                          "centroid": [round(float(x), 2) for x in ct],
-                          "bounds_min": [round(float(x), 2) for x in c[0]],
-                          "bounds_max": [round(float(x), 2) for x in c[1]],
-                          "extents": [round(float(x), 2) for x in p.extents],
-                      })
-                      safe = kind + "_" + gname.replace(".obj", "") + "_" + str(i)
-                      p.export(os.path.join("output", safe + ".obj"))
-                  report["groups"][kind + ":" + gname] = comps
+                  for p in g.split(only_watertight=False):
+                      if len(p.faces) >= 20:
+                          pieces.append((gname, p))
+          print("cover pieces total:", len(pieces))
 
-          with open("output/parts.json", "w") as fh:
-              json.dump(report, fh, indent=1)
-          for gname, comps in report["groups"].items():
-              print("GROUP:", gname, "->", len(comps), "parts")
+          centers = {}
+          for gname, p in pieces:
+              if len(p.faces) < 1000:
+                  continue
+              c = p.centroid
+              key = (1 if float(c[0]) > 0 else -1, 1 if float(c[1]) > 0 else -1)
+              centers.setdefault(key, []).append([float(c[1]), float(c[2])])
+          wheel_centers = {}
+          for key, lst in centers.items():
+              arr = np.array(lst)
+              wheel_centers[key] = (float(arr[:, 0].mean()), float(arr[:, 1].mean()))
+          print("wheel centers:", {str(k): v for k, v in wheel_centers.items()})
+
+          wheels = {}
+          for gname, p in pieces:
+              c = p.centroid
+              cx, cy, cz = float(c[0]), float(c[1]), float(c[2])
+              if abs(cx) < 60 or abs(cx) > 95:
+                  continue
+              best, bestd = None, 1e9
+              for key, (wy, wz) in wheel_centers.items():
+                  d = ((cy - wy) ** 2 + (cz - wz) ** 2) ** 0.5
+                  if d < bestd:
+                      best, bestd = key, d
+              if best is not None and bestd < 30:
+                  wheels.setdefault(best, []).append((gname, p))
+          for k, v in wheels.items():
+              print("wheel", k, "pieces:", len(v))
+
+          def build(wkey, only_base, target_r):
+              plist = wheels.get(wkey, [])
+              if not plist:
+                  return None, None
+              if only_base:
+                  bg = max(plist, key=lambda t: len(t[1].faces))[0]
+                  plist = [t for t in plist if t[0] == bg]
+              mesh = trimesh.util.concatenate([p for _, p in plist])
+              wy, wz = wheel_centers[wkey]
+              V = np.array(mesh.vertices, dtype=float)
+              if wkey[0] > 0:
+                  W = np.column_stack([V[:, 2] - wz, V[:, 1] - wy, -V[:, 0]])
+              else:
+                  W = np.column_stack([-(V[:, 2] - wz), V[:, 1] - wy, V[:, 0]])
+              R0 = float(np.max(np.hypot(W[:, 0], W[:, 1])))
+              s = target_r / R0
+              P = W * s
+              P[:, 2] = P[:, 2] - float(P[:, 2].max()) + BACK_PLANE_MM
+              out = trimesh.Trimesh(vertices=P, faces=np.array(mesh.faces), process=False)
+              info = {
+                  "outer_diameter_mm": round(2.0 * float(np.max(np.hypot(P[:, 0], P[:, 1]))), 3),
+                  "z_min_mm": round(float(P[:, 2].min()), 3),
+                  "z_max_mm": round(float(P[:, 2].max()), 3),
+                  "faces": int(len(out.faces)),
+                  "scale_factor": round(s, 6),
+              }
+              return out, info
+
+          summary = {}
+          for wname, wkey in [("front_right", (1, 1)), ("rear_right", (1, -1))]:
+              for vname, only_base in [("full", False), ("base", True)]:
+                  for tname, tr in TARGETS.items():
+                      m, info = build(wkey, only_base, tr)
+                      if m is None:
+                          continue
+                      fn = "ec3_cover_" + wname + "_" + vname + "_" + tname
+                      m.export("output/final/" + fn + ".stl")
+                      m.export("output/final/" + fn + ".obj")
+                      summary[fn] = info
+                      print(fn, info)
+
+          with open("output/final/summary.json", "w") as fh:
+              json.dump(summary, fh, indent=1)
+          print("DONE")
           PYEOF
       - name: Collect and unzip inputs
         run: |
