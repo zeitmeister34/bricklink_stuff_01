@@ -30,7 +30,7 @@ jobs:
           os.makedirs("output", exist_ok=True)
 
           inputs = sorted(f for f in os.listdir("input") if f.lower().endswith((".obj", ".stl", ".ply")))
-          report = {"files": inputs, "wheels": {}}
+          report = {"files": inputs, "groups": {}}
 
           for name in inputs:
               loaded = trimesh.load(os.path.join("input", name))
@@ -43,31 +43,40 @@ jobs:
                       continue
                   b = g.bounds
                   zmin, zmax = float(b[0][2]), float(b[1][2])
+                  zc = (zmin + zmax) / 2.0
                   faces = int(len(g.faces))
-                  wheel_like = zmin < 5.0 and 40.0 < zmax < 80.0 and faces > 5000
-                  if not wheel_like:
+                  tire_like = zmin < 5.0 and 40.0 < zmax < 80.0 and faces > 5000
+                  cover_like = 5.0 < zmin and zmax < 63.5 and 25.0 < zc < 40.0 and faces > 1000
+                  if not (tire_like or cover_like):
                       continue
-                  print("WHEEL-OBJ:", gname, "faces", faces, "z", round(zmin, 1), "-", round(zmax, 1))
+                  kind = "tire" if tire_like else "cover"
+                  print("TARGET:", kind, gname, "faces", faces,
+                        "z", round(zmin, 1), "-", round(zmax, 1))
                   parts = g.split(only_watertight=False)
                   parts = sorted(parts, key=lambda m: -len(m.faces))
                   print("components:", len(parts))
                   comps = []
                   for i, p in enumerate(parts[:60]):
+                      if len(p.faces) < 20:
+                          continue
                       c = p.bounds
+                      ct = p.centroid
                       comps.append({
                           "i": i,
                           "faces": int(len(p.faces)),
-                          "vertices": int(len(p.vertices)),
-                          "centroid": [round(float(x), 2) for x in p.centroid],
+                          "centroid": [round(float(x), 2) for x in ct],
                           "bounds_min": [round(float(x), 2) for x in c[0]],
                           "bounds_max": [round(float(x), 2) for x in c[1]],
                           "extents": [round(float(x), 2) for x in p.extents],
                       })
-                  report["wheels"][gname] = comps
+                      safe = kind + "_" + gname.replace(".obj", "") + "_" + str(i)
+                      p.export(os.path.join("output", safe + ".obj"))
+                  report["groups"][kind + ":" + gname] = comps
 
-          with open("output/wheels.json", "w") as fh:
+          with open("output/parts.json", "w") as fh:
               json.dump(report, fh, indent=1)
-          print("wheel groups:", {k: len(v) for k, v in report["wheels"].items()})
+          for gname, comps in report["groups"].items():
+              print("GROUP:", gname, "->", len(comps), "parts")
           PYEOF
       - name: Collect and unzip inputs
         run: |
