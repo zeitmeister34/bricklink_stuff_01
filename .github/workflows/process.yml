@@ -17,7 +17,56 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: pip install trimesh numpy
+      - run: pip install trimesh numpy pillow
+      - name: Write script
+        run: |
+          cat > process_obj.py <<'PYEOF'
+          import json
+          import os
+
+          import numpy as np
+          import trimesh
+
+          os.makedirs("input", exist_ok=True)
+          os.makedirs("output", exist_ok=True)
+
+          inputs = [f for f in os.listdir("input") if f.lower().endswith((".obj", ".stl", ".ply"))]
+          reports = []
+          for name in inputs:
+              path = os.path.join("input", name)
+              loaded = trimesh.load(path)
+              if isinstance(loaded, trimesh.Scene):
+                  items = list(loaded.geometry.items())
+              else:
+                  items = [(os.path.splitext(name)[0], loaded)]
+              geoms = {}
+              for gname, g in items:
+                  try:
+                      faces = int(len(g.faces))
+                      verts = int(len(g.vertices))
+                  except Exception:
+                      continue
+                  if faces == 0:
+                      continue
+                  b = g.bounds
+                  geoms[str(gname)] = {
+                      "vertices": verts,
+                      "faces": faces,
+                      "extents": [float(x) for x in g.extents],
+                      "bounds_min": [float(x) for x in b[0]],
+                      "bounds_max": [float(x) for x in b[1]],
+                  }
+              reports.append({"file": name, "num_objects": len(geoms), "objects": geoms})
+
+          with open("output/inventory.json", "w") as fh:
+              json.dump(reports, fh, indent=1)
+          total = sum(r["num_objects"] for r in reports)
+          print("files:", len(reports), "objects total:", total)
+          for r in reports:
+              biggest = sorted(r["objects"].items(), key=lambda kv: -kv[1]["faces"])[:10]
+              for gname, info in biggest:
+                  print("BIG:", r["file"], "|", gname, "| faces:", info["faces"], "| extents:", [round(x, 2) for x in info["extents"]])
+          PYEOF
       - name: Collect and unzip inputs
         run: |
           mkdir -p input
@@ -34,7 +83,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          python scripts/process_obj.py 2>&1 | tee process_log.txt
+          python process_obj.py 2>&1 | tee process_log.txt
       - name: Commit results
         if: always()
         run: |
