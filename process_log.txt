@@ -1,40 +1,11 @@
-Traceback (most recent call last):
-  File "/home/runner/work/bricklink_stuff_01/bricklink_stuff_01/scripts/process_obj.py", line 17, in <module>
-    mesh = trimesh.load(path, force="mesh")
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/trimesh/exchange/load.py", line 125, in load
-    return loaded.to_mesh()
-           ^^^^^^^^^^^^^^^^
-  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/trimesh/scene/scene.py", line 977, in to_mesh
-    return util.concatenate([d for d in self.dump() if isinstance(d, Trimesh)])
-                                        ^^^^^^^^^^^
-  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/trimesh/scene/scene.py", line 930, in dump
-    current = self.geometry[geometry_name].copy()
-              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/trimesh/base.py", line 3313, in copy
-    copied.visual = self.visual.copy()
-                    ^^^^^^^^^^^^^^^^^^
-  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/trimesh/visual/texture.py", line 135, in copy
-    material=self.material.copy(),
-             ^^^^^^^^^^^^^^^^^^^^
-  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/trimesh/visual/material.py", line 59, in copy
-    return copy.deepcopy(self)
-           ^^^^^^^^^^^^^^^^^^^
-  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/copy.py", line 172, in deepcopy
-    y = _reconstruct(x, memo, *rv)
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/copy.py", line 271, in _reconstruct
-    state = deepcopy(state, memo)
-            ^^^^^^^^^^^^^^^^^^^^^
-  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/copy.py", line 146, in deepcopy
-    y = copier(x, memo)
-        ^^^^^^^^^^^^^^^
-  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/copy.py", line 231, in _deepcopy_dict
-    y[deepcopy(key, memo)] = deepcopy(value, memo)
-                             ^^^^^^^^^^^^^^^^^^^^^
-  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/copy.py", line 151, in deepcopy
-    copier = getattr(x, "__deepcopy__", None)
-             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/trimesh/exceptions.py", line 35, in __getattribute__
-    raise exc_type(*exc_args)
-ModuleNotFoundError: No module named 'PIL'
+files: 1 objects total: 22
+BIG: Citroen_e_C3_2024.obj | Citroen_e_C3_2024.obj_20 | faces: 245612 | extents: [196.91, 401.96, 161.5]
+BIG: Citroen_e_C3_2024.obj | Citroen_e_C3_2024.obj_19 | faces: 215610 | extents: [196.97, 388.49, 152.18]
+BIG: Citroen_e_C3_2024.obj | Citroen_e_C3_2024.obj_21 | faces: 127008 | extents: [173.0, 396.34, 107.22]
+BIG: Citroen_e_C3_2024.obj | Citroen_e_C3_2024.obj_17 | faces: 43204 | extents: [176.18, 401.38, 85.41]
+BIG: Citroen_e_C3_2024.obj | Citroen_e_C3_2024.obj_15 | faces: 28962 | extents: [175.85, 383.36, 121.38]
+BIG: Citroen_e_C3_2024.obj | Citroen_e_C3_2024.obj_6 | faces: 28800 | extents: [175.28, 316.28, 63.46]
+BIG: Citroen_e_C3_2024.obj | Citroen_e_C3_2024.obj_14 | faces: 26784 | extents: [196.65, 377.41, 97.8]
+BIG: Citroen_e_C3_2024.obj | Citroen_e_C3_2024.obj_7 | faces: 25722 | extents: [148.3, 276.84, 122.31]
+BIG: Citroen_e_C3_2024.obj | Citroen_e_C3_2024.obj_16 | faces: 25060 | extents: [195.32, 384.38, 91.45]
+BIG: Citroen_e_C3_2024.obj | Citroen_e_C3_2024.obj_5 | faces: 19584 | extents: [158.46, 280.55, 27.73]
