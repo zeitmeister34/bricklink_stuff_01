@@ -2,9 +2,10 @@ name: Process OBJ
 
 on:
   push:
-    paths-ignore: ["output/**", "README.md"]
-  release:
-    types: [published]
+    paths-ignore:
+      - "output/**"
+      - "README.md"
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -13,151 +14,83 @@ jobs:
   process:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Python
+        uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: pip install trimesh numpy pillow scipy networkx
-      - name: Write script
+      - name: Install deps
+        run: pip install trimesh numpy scipy networkx pillow
+      - name: Extract wheel region
         run: |
           cat > process_obj.py <<'PYEOF'
-          import json
-          import os
-
+          import os, json, zipfile
           import numpy as np
           import trimesh
-
-          os.makedirs("input", exist_ok=True)
-          os.makedirs("output", exist_ok=True)
-          os.makedirs("output/final", exist_ok=True)
-
-          LDU = 0.4
-          TARGETS = {"18_0mm": 18.0 / 2.0, "17_7mm": 17.7 / 2.0}
-          BACK_PLANE_MM = 1.0 * LDU
-
-          inputs = sorted(f for f in os.listdir("input") if f.lower().endswith((".obj", ".stl", ".ply")))
+          REGION = dict(wx_min=50.0, wx_max=95.0, wy=135.03, wz=31.7, rmax=40.0)
+          MIN_FACES = 12
+          os.makedirs('output', exist_ok=True)
+          if not os.path.exists('input'):
+              with zipfile.ZipFile('Citroen_e_C3_2024.zip') as z:
+                  z.extractall('input')
+          objfile = None
+          for root, dirs, files in os.walk('input'):
+              for f in sorted(files):
+                  if f.lower().endswith('.obj'):
+                      objfile = os.path.join(root, f)
+                      break
+              if objfile:
+                  break
+          print('OBJ file:', objfile, flush=True)
+          scene = trimesh.load(objfile, process=False, force='scene', group_materials=False)
+          print('objects found:', len(scene.geometry), flush=True)
+          R = REGION
           pieces = []
-          for name in inputs:
-              loaded = trimesh.load(os.path.join("input", name))
-              if isinstance(loaded, trimesh.Scene):
-                  geoms = loaded.geometry
-              else:
-                  geoms = {name: loaded}
-              for gname, g in geoms.items():
-                  if g is None or len(g.faces) == 0:
-                      continue
-                  b = g.bounds
-                  zmin, zmax = float(b[0][2]), float(b[1][2])
-                  zc = (zmin + zmax) / 2.0
-                  cover_like = 5.0 < zmin and zmax < 63.5 and 25.0 < zc < 40.0 and len(g.faces) > 100
-                  if not cover_like:
-                      continue
-                  for p in g.split(only_watertight=False):
-                      if len(p.faces) >= 20:
-                          pieces.append((gname, p))
-          print("cover pieces total:", len(pieces))
-
-          centers = {}
-          for gname, p in pieces:
-              if len(p.faces) < 1000:
+          for gname in sorted(scene.geometry.keys()):
+              mesh = scene.geometry[gname]
+              v = np.asarray(mesh.vertices, dtype=np.float64)
+              f = np.asarray(mesh.faces, dtype=np.int64)
+              if len(f) == 0:
                   continue
-              c = p.centroid
-              key = (1 if float(c[0]) > 0 else -1, 1 if float(c[1]) > 0 else -1)
-              centers.setdefault(key, []).append([float(c[1]), float(c[2])])
-          wheel_centers = {}
-          for key, lst in centers.items():
-              arr = np.array(lst)
-              wheel_centers[key] = (float(arr[:, 0].mean()), float(arr[:, 1].mean()))
-          print("wheel centers:", {str(k): v for k, v in wheel_centers.items()})
-
-          wheels = {}
-          for gname, p in pieces:
-              c = p.centroid
-              cx, cy, cz = float(c[0]), float(c[1]), float(c[2])
-              if abs(cx) < 60 or abs(cx) > 95:
+              rad = np.sqrt((v[:,1]-R['wy'])**2 + (v[:,2]-R['wz'])**2)
+              inreg = (v[:,0] >= R['wx_min']) & (v[:,0] <= R['wx_max']) & (rad <= R['rmax'])
+              fmask = inreg[f].all(axis=1)
+              if not fmask.any():
+                  print('obj', gname, ': nichts im Radbereich', flush=True)
                   continue
-              best, bestd = None, 1e9
-              for key, (wy, wz) in wheel_centers.items():
-                  d = ((cy - wy) ** 2 + (cz - wz) ** 2) ** 0.5
-                  if d < bestd:
-                      best, bestd = key, d
-              if best is not None and bestd < 30:
-                  wheels.setdefault(best, []).append((gname, p))
-          for k, v in wheels.items():
-              print("wheel", k, "pieces:", len(v))
-
-          def build(wkey, only_base, target_r):
-              plist = wheels.get(wkey, [])
-              if not plist:
-                  return None, None
-              if only_base:
-                  bg = max(plist, key=lambda t: len(t[1].faces))[0]
-                  plist = [t for t in plist if t[0] == bg]
-              mesh = trimesh.util.concatenate([p for _, p in plist])
-              wy, wz = wheel_centers[wkey]
-              V = np.array(mesh.vertices, dtype=float)
-              if wkey[0] > 0:
-                  W = np.column_stack([V[:, 2] - wz, V[:, 1] - wy, -V[:, 0]])
-              else:
-                  W = np.column_stack([-(V[:, 2] - wz), V[:, 1] - wy, V[:, 0]])
-              R0 = float(np.max(np.hypot(W[:, 0], W[:, 1])))
-              s = target_r / R0
-              P = W * s
-              P[:, 2] = P[:, 2] - float(P[:, 2].max()) + BACK_PLANE_MM
-              out = trimesh.Trimesh(vertices=P, faces=np.array(mesh.faces), process=False)
-              info = {
-                  "outer_diameter_mm": round(2.0 * float(np.max(np.hypot(P[:, 0], P[:, 1]))), 3),
-                  "z_min_mm": round(float(P[:, 2].min()), 3),
-                  "z_max_mm": round(float(P[:, 2].max()), 3),
-                  "faces": int(len(out.faces)),
-                  "scale_factor": round(s, 6),
-              }
-              return out, info
-
-          summary = {}
-          for wname, wkey in [("front_right", (1, 1)), ("rear_right", (1, -1))]:
-              for vname, only_base in [("full", False), ("base", True)]:
-                  for tname, tr in TARGETS.items():
-                      m, info = build(wkey, only_base, tr)
-                      if m is None:
-                          continue
-                      fn = "ec3_cover_" + wname + "_" + vname + "_" + tname
-                      m.export("output/final/" + fn + ".stl")
-                      m.export("output/final/" + fn + ".obj")
-                      summary[fn] = info
-                      print(fn, info)
-
-          with open("output/final/summary.json", "w") as fh:
-              json.dump(summary, fh, indent=1)
-          print("DONE")
+              sub = trimesh.Trimesh(vertices=v, faces=f[fmask], process=False)
+              comps = sub.split(only_watertight=False)
+              if not isinstance(comps, (list, tuple)):
+                  comps = [comps]
+              tag = gname.replace('.obj', '').replace('Citroen_e_C3_2024', '').strip('_')
+              if tag == '':
+                  tag = 'main'
+              kept = 0
+              for j, c in enumerate(comps):
+                  if len(c.faces) < MIN_FACES:
+                      continue
+                  fn = 'wr_%s_%d.obj' % (tag, j)
+                  c.export(os.path.join('output', fn))
+                  bmin = [round(float(x),2) for x in c.bounds[0]]
+                  bmax = [round(float(x),2) for x in c.bounds[1]]
+                  pieces.append(dict(file='output/'+fn, obj=gname, id='%s_%d' % (tag, j),
+                      faces=int(len(c.faces)), verts=int(len(c.vertices)),
+                      centroid=[round(float(x),2) for x in c.centroid],
+                      bounds_min=bmin, bounds_max=bmax,
+                      extents=[round(float(bmax[k]-bmin[k]),2) for k in range(3)]))
+                  kept += 1
+              print('obj', gname, ':', kept, 'Stuecke exportiert', flush=True)
+          with open('output/wheelregion.json', 'w') as fh:
+              json.dump(dict(wheel='front_right', region=R, count=len(pieces), pieces=pieces), fh, indent=1)
+          print('TOTAL PIECES:', len(pieces), flush=True)
           PYEOF
-      - name: Collect and unzip inputs
-        run: |
-          mkdir -p input
-          for z in *.zip; do
-            [ -e "$z" ] || continue
-            mv "$z" input/
-          done
-          cd input
-          for z in *.zip; do
-            [ -e "$z" ] || continue
-            unzip -o "$z"
-          done
-      - name: Run processing
-        shell: bash
-        run: |
-          set -o pipefail
-          python process_obj.py 2>&1 | tee process_log.txt
+          python process_obj.py
       - name: Commit results
         if: always()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add process_log.txt 2>/dev/null || true
-          git add output 2>/dev/null || true
-          if git diff --cached --quiet; then
-            echo "No changes to commit"
-          else
-            git commit -m "Process OBJ results"
-            git push
-          fi
+          git add output/
+          git commit -m "Process OBJ results" || echo "nothing to commit"
+          git push
