@@ -1,9 +1,15 @@
-TARGET: cover Citroen_e_C3_2024.obj_5 faces 19584 z 17.8 - 45.6
-components: 28
-TARGET: tire Citroen_e_C3_2024.obj_6 faces 28800 z -0.0 - 63.4
-components: 24
-TARGET: cover Citroen_e_C3_2024.obj_9 faces 16624 z 27.1 - 45.9
-components: 472
-GROUP: cover:Citroen_e_C3_2024.obj_5 -> 28 parts
-GROUP: tire:Citroen_e_C3_2024.obj_6 -> 24 parts
-GROUP: cover:Citroen_e_C3_2024.obj_9 -> 60 parts
+cover pieces total: 212
+wheel centers: {'(1, -1)': (-117.78788441699376, 31.700501206250156), '(-1, -1)': (-117.78788253745697, 31.700499867776006), '(1, 1)': (135.03108589445577, 31.700512203121832), '(-1, 1)': (135.03108658316623, 31.700515349378982)}
+wheel (-1, -1) pieces: 7
+wheel (1, -1) pieces: 93
+wheel (1, 1) pieces: 31
+wheel (-1, 1) pieces: 69
+ec3_cover_front_right_full_18_0mm {'outer_diameter_mm': 18.0, 'z_min_mm': -89.803, 'z_max_mm': 0.4, 'faces': 5912, 'scale_factor': 0.556291}
+ec3_cover_front_right_full_17_7mm {'outer_diameter_mm': 17.7, 'z_min_mm': -88.299, 'z_max_mm': 0.4, 'faces': 5912, 'scale_factor': 0.547019}
+ec3_cover_front_right_base_18_0mm {'outer_diameter_mm': 18.0, 'z_min_mm': -102.414, 'z_max_mm': 0.4, 'faces': 4896, 'scale_factor': 0.648926}
+ec3_cover_front_right_base_17_7mm {'outer_diameter_mm': 17.7, 'z_min_mm': -100.7, 'z_max_mm': 0.4, 'faces': 4896, 'scale_factor': 0.63811}
+ec3_cover_rear_right_full_18_0mm {'outer_diameter_mm': 18.0, 'z_min_mm': -90.928, 'z_max_mm': 0.4, 'faces': 12512, 'scale_factor': 0.556292}
+ec3_cover_rear_right_full_17_7mm {'outer_diameter_mm': 17.7, 'z_min_mm': -89.406, 'z_max_mm': 0.4, 'faces': 12512, 'scale_factor': 0.54702}
+ec3_cover_rear_right_base_18_0mm {'outer_diameter_mm': 18.0, 'z_min_mm': -102.428, 'z_max_mm': 0.4, 'faces': 5760, 'scale_factor': 0.648926}
+ec3_cover_rear_right_base_17_7mm {'outer_diameter_mm': 17.7, 'z_min_mm': -100.715, 'z_max_mm': 0.4, 'faces': 5760, 'scale_factor': 0.63811}
+DONE

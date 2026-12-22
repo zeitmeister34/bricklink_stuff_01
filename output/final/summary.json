@@ -1,0 +1,58 @@
+{
+ "ec3_cover_front_right_full_18_0mm": {
+  "outer_diameter_mm": 18.0,
+  "z_min_mm": -89.803,
+  "z_max_mm": 0.4,
+  "faces": 5912,
+  "scale_factor": 0.556291
+ },
+ "ec3_cover_front_right_full_17_7mm": {
+  "outer_diameter_mm": 17.7,
+  "z_min_mm": -88.299,
+  "z_max_mm": 0.4,
+  "faces": 5912,
+  "scale_factor": 0.547019
+ },
+ "ec3_cover_front_right_base_18_0mm": {
+  "outer_diameter_mm": 18.0,
+  "z_min_mm": -102.414,
+  "z_max_mm": 0.4,
+  "faces": 4896,
+  "scale_factor": 0.648926
+ },
+ "ec3_cover_front_right_base_17_7mm": {
+  "outer_diameter_mm": 17.7,
+  "z_min_mm": -100.7,
+  "z_max_mm": 0.4,
+  "faces": 4896,
+  "scale_factor": 0.63811
+ },
+ "ec3_cover_rear_right_full_18_0mm": {
+  "outer_diameter_mm": 18.0,
+  "z_min_mm": -90.928,
+  "z_max_mm": 0.4,
+  "faces": 12512,
+  "scale_factor": 0.556292
+ },
+ "ec3_cover_rear_right_full_17_7mm": {
+  "outer_diameter_mm": 17.7,
+  "z_min_mm": -89.406,
+  "z_max_mm": 0.4,
+  "faces": 12512,
+  "scale_factor": 0.54702
+ },
+ "ec3_cover_rear_right_base_18_0mm": {
+  "outer_diameter_mm": 18.0,
+  "z_min_mm": -102.428,
+  "z_max_mm": 0.4,
+  "faces": 5760,
+  "scale_factor": 0.648926
+ },
+ "ec3_cover_rear_right_base_17_7mm": {
+  "outer_diameter_mm": 17.7,
+  "z_min_mm": -100.715,
+  "z_max_mm": 0.4,
+  "faces": 5760,
+  "scale_factor": 0.63811
+ }
+}
