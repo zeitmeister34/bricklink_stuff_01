@@ -1,14 +1,3 @@
 WHEEL-OBJ: Citroen_e_C3_2024.obj_6 faces 28800 z -0.0 - 63.4
-Traceback (most recent call last):
-  File "/home/runner/work/bricklink_stuff_01/bricklink_stuff_01/process_obj.py", line 28, in <module>
-    parts = g.split(only_watertight=False)
-            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/trimesh/base.py", line 1452, in split
-    return graph.split(self, **kwargs)
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/trimesh/graph.py", line 389, in split
-    components = connected_components(
-                 ^^^^^^^^^^^^^^^^^^^^^
-  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/trimesh/graph.py", line 499, in connected_components
-    raise ImportError("no graph engines available!")
-ImportError: no graph engines available!
+components: 24
+wheel groups: {'Citroen_e_C3_2024.obj_6': 24}
