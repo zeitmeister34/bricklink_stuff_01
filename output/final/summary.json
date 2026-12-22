@@ -1,58 +1,102 @@
 {
- "ec3_cover_front_right_full_18_0mm": {
-  "outer_diameter_mm": 18.0,
-  "z_min_mm": -89.803,
-  "z_max_mm": 0.4,
-  "faces": 5912,
-  "scale_factor": 0.556291
+ "part": "Citroen e-C3 2024: komplette Felge vorne rechts (Objekt 19), LEGO 72210a-Stil",
+ "source": {
+  "obj": "Citroen_e_C3_2024.obj",
+  "geometry_tag": "19",
+  "matched_geometries": [
+   "Citroen_e_C3_2024.obj_19"
+  ],
+  "region": {
+   "wx_min": 50.0,
+   "wx_max": 95.0,
+   "wy": 135.03,
+   "wz": 31.7,
+   "rmax": 40.0
+  },
+  "min_faces": 12,
+  "region_faces": 22364,
+  "pieces": 10,
+  "piece_sizes": [
+   16620,
+   2240,
+   1360,
+   448,
+   448,
+   448,
+   448,
+   144,
+   128,
+   80
+  ],
+  "faces_total": 22364,
+  "vertices": 12321,
+  "unmatched_material_faces": 0
  },
- "ec3_cover_front_right_full_17_7mm": {
-  "outer_diameter_mm": 17.7,
-  "z_min_mm": -88.299,
-  "z_max_mm": 0.4,
-  "faces": 5912,
-  "scale_factor": 0.547019
+ "original_cm": {
+  "outer_diameter": 47.55,
+  "depth": 24.45,
+  "x_min": 63.54,
+  "x_max": 87.99,
+  "wheel_center_y": 135.03,
+  "wheel_center_z": 31.7
  },
- "ec3_cover_front_right_base_18_0mm": {
-  "outer_diameter_mm": 18.0,
-  "z_min_mm": -102.414,
-  "z_max_mm": 0.4,
-  "faces": 4896,
-  "scale_factor": 0.648926
+ "materials": {
+  "black_shiny": 22364
  },
- "ec3_cover_front_right_base_17_7mm": {
-  "outer_diameter_mm": 17.7,
-  "z_min_mm": -100.7,
-  "z_max_mm": 0.4,
-  "faces": 4896,
-  "scale_factor": 0.63811
+ "ldraw_72210a": {
+  "outer_dia_ldu": 45.0,
+  "outer_dia_mm": 18.0,
+  "lego_dia_mm": 17.7,
+  "z_front_ldu": -4.0,
+  "z_backplane_ldu": 1.0
  },
- "ec3_cover_rear_right_full_18_0mm": {
-  "outer_diameter_mm": 18.0,
-  "z_min_mm": -90.928,
-  "z_max_mm": 0.4,
-  "faces": 12512,
-  "scale_factor": 0.556292
- },
- "ec3_cover_rear_right_full_17_7mm": {
-  "outer_diameter_mm": 17.7,
-  "z_min_mm": -89.406,
-  "z_max_mm": 0.4,
-  "faces": 12512,
-  "scale_factor": 0.54702
- },
- "ec3_cover_rear_right_base_18_0mm": {
-  "outer_diameter_mm": 18.0,
-  "z_min_mm": -102.428,
-  "z_max_mm": 0.4,
-  "faces": 5760,
-  "scale_factor": 0.648926
- },
- "ec3_cover_rear_right_base_17_7mm": {
-  "outer_diameter_mm": 17.7,
-  "z_min_mm": -100.715,
-  "z_max_mm": 0.4,
-  "faces": 5760,
-  "scale_factor": 0.63811
- }
+ "axes": "Y oben, Z = Radachse, sichtbare Aussenseite bei z_front (zeigt -Z)",
+ "variants": [
+  {
+   "files": [
+    "rim_full_18_0mm.obj",
+    "rim_full_18_0mm.mtl",
+    "rim_full_18_0mm.stl"
+   ],
+   "unit": "mm",
+   "outer_diameter": 18.0,
+   "scale_1cm": 0.378566,
+   "z_front": -1.6,
+   "z_back": 7.655,
+   "z_min": -1.6,
+   "faces": 22364
+  },
+  {
+   "files": [
+    "rim_full_17_7mm.obj",
+    "rim_full_17_7mm.mtl",
+    "rim_full_17_7mm.stl"
+   ],
+   "unit": "mm",
+   "outer_diameter": 17.7,
+   "scale_1cm": 0.372256,
+   "z_front": -1.6,
+   "z_back": 7.5,
+   "z_min": -1.6,
+   "faces": 22364
+  },
+  {
+   "files": [
+    "rim_full_18_0_ldu.obj",
+    "rim_full_18_0_ldu.mtl",
+    "rim_full_18_0_ldu.stl"
+   ],
+   "unit": "LDU",
+   "outer_diameter": 45.0,
+   "scale_1cm": 0.946414,
+   "z_front": -4.0,
+   "z_back": 19.137,
+   "z_min": -4.0,
+   "faces": 22364
+  }
+ ],
+ "notes": [
+  "Ventil-Loch bleibt offen (kann auf Wunsch spaeter geschlossen werden)",
+  "Felge komplett: Scheibe, Ringe, Radschrauben, Nabenkappe, Designteile"
+ ]
 }
