@@ -1,11 +1,14 @@
-files: 1 objects total: 22
-BIG: Citroen_e_C3_2024.obj | Citroen_e_C3_2024.obj_20 | faces: 245612 | extents: [196.91, 401.96, 161.5]
-BIG: Citroen_e_C3_2024.obj | Citroen_e_C3_2024.obj_19 | faces: 215610 | extents: [196.97, 388.49, 152.18]
-BIG: Citroen_e_C3_2024.obj | Citroen_e_C3_2024.obj_21 | faces: 127008 | extents: [173.0, 396.34, 107.22]
-BIG: Citroen_e_C3_2024.obj | Citroen_e_C3_2024.obj_17 | faces: 43204 | extents: [176.18, 401.38, 85.41]
-BIG: Citroen_e_C3_2024.obj | Citroen_e_C3_2024.obj_15 | faces: 28962 | extents: [175.85, 383.36, 121.38]
-BIG: Citroen_e_C3_2024.obj | Citroen_e_C3_2024.obj_6 | faces: 28800 | extents: [175.28, 316.28, 63.46]
-BIG: Citroen_e_C3_2024.obj | Citroen_e_C3_2024.obj_14 | faces: 26784 | extents: [196.65, 377.41, 97.8]
-BIG: Citroen_e_C3_2024.obj | Citroen_e_C3_2024.obj_7 | faces: 25722 | extents: [148.3, 276.84, 122.31]
-BIG: Citroen_e_C3_2024.obj | Citroen_e_C3_2024.obj_16 | faces: 25060 | extents: [195.32, 384.38, 91.45]
-BIG: Citroen_e_C3_2024.obj | Citroen_e_C3_2024.obj_5 | faces: 19584 | extents: [158.46, 280.55, 27.73]
+WHEEL-OBJ: Citroen_e_C3_2024.obj_6 faces 28800 z -0.0 - 63.4
+Traceback (most recent call last):
+  File "/home/runner/work/bricklink_stuff_01/bricklink_stuff_01/process_obj.py", line 28, in <module>
+    parts = g.split(only_watertight=False)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/trimesh/base.py", line 1452, in split
+    return graph.split(self, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/trimesh/graph.py", line 389, in split
+    components = connected_components(
+                 ^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/trimesh/graph.py", line 499, in connected_components
+    raise ImportError("no graph engines available!")
+ImportError: no graph engines available!
