@@ -2,7 +2,9 @@ name: Process OBJ
 
 on:
   push:
-    paths: ["input/**", "scripts/**", ".github/workflows/process.yml"]
+    paths: ["input/**", "*.zip", "scripts/**", ".github/workflows/process.yml"]
+  release:
+    types: [published]
 
 permissions:
   contents: write
@@ -16,6 +18,18 @@ jobs:
         with:
           python-version: "3.11"
       - run: pip install trimesh numpy
+      - name: Collect and unzip inputs
+        run: |
+          mkdir -p input
+          for z in *.zip; do
+            [ -e "$z" ] || continue
+            mv "$z" input/
+          done
+          cd input
+          for z in *.zip; do
+            [ -e "$z" ] || continue
+            unzip -o "$z"
+          done
       - name: Run processing
         run: python scripts/process_obj.py
       - name: Commit results
