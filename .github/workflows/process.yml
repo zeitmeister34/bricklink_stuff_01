@@ -22,68 +22,292 @@ jobs:
           python-version: "3.11"
       - name: Install deps
         run: pip install trimesh numpy scipy networkx pillow
-      - name: Extract wheel region
+      - name: Export final rim
         run: |
           cat > process_obj.py <<'PYEOF'
-          import os, json, zipfile
-          import numpy as np
+          import os, json, math, struct, zipfile
+          from collections import defaultdict
+
           import trimesh
+
           REGION = dict(wx_min=50.0, wx_max=95.0, wy=135.03, wz=31.7, rmax=40.0)
           MIN_FACES = 12
-          os.makedirs('output', exist_ok=True)
-          if not os.path.exists('input'):
-              with zipfile.ZipFile('Citroen_e_C3_2024.zip') as z:
-                  z.extractall('input')
-          objfile = None
-          for root, dirs, files in os.walk('input'):
-              for f in sorted(files):
-                  if f.lower().endswith('.obj'):
-                      objfile = os.path.join(root, f)
-                      break
-              if objfile:
-                  break
-          print('OBJ file:', objfile, flush=True)
-          scene = trimesh.load(objfile, process=False, force='scene', group_materials=False)
-          print('objects found:', len(scene.geometry), flush=True)
-          R = REGION
-          pieces = []
-          for gname in sorted(scene.geometry.keys()):
-              mesh = scene.geometry[gname]
-              v = np.asarray(mesh.vertices, dtype=np.float64)
-              f = np.asarray(mesh.faces, dtype=np.int64)
-              if len(f) == 0:
-                  continue
-              rad = np.sqrt((v[:,1]-R['wy'])**2 + (v[:,2]-R['wz'])**2)
-              inreg = (v[:,0] >= R['wx_min']) & (v[:,0] <= R['wx_max']) & (rad <= R['rmax'])
-              fmask = inreg[f].all(axis=1)
-              if not fmask.any():
-                  print('obj', gname, ': nichts im Radbereich', flush=True)
-                  continue
-              sub = trimesh.Trimesh(vertices=v, faces=f[fmask], process=False)
-              comps = sub.split(only_watertight=False)
-              if not isinstance(comps, (list, tuple)):
-                  comps = [comps]
-              tag = gname.replace('.obj', '').replace('Citroen_e_C3_2024', '').strip('_')
-              if tag == '':
-                  tag = 'main'
-              kept = 0
-              for j, c in enumerate(comps):
-                  if len(c.faces) < MIN_FACES:
-                      continue
-                  fn = 'wr_%s_%d.obj' % (tag, j)
-                  c.export(os.path.join('output', fn))
-                  bmin = [round(float(x),2) for x in c.bounds[0]]
-                  bmax = [round(float(x),2) for x in c.bounds[1]]
-                  pieces.append(dict(file='output/'+fn, obj=gname, id='%s_%d' % (tag, j),
-                      faces=int(len(c.faces)), verts=int(len(c.vertices)),
-                      centroid=[round(float(x),2) for x in c.centroid],
-                      bounds_min=bmin, bounds_max=bmax,
-                      extents=[round(float(bmax[k]-bmin[k]),2) for k in range(3)]))
-                  kept += 1
-              print('obj', gname, ':', kept, 'Stuecke exportiert', flush=True)
-          with open('output/wheelregion.json', 'w') as fh:
-              json.dump(dict(wheel='front_right', region=R, count=len(pieces), pieces=pieces), fh, indent=1)
-          print('TOTAL PIECES:', len(pieces), flush=True)
+          TARGET_TAG = '19'
+          OBJ_BASE = 'Citroen_e_C3_2024'
+          OUT = 'output/final'
+
+          VARIANTS = [
+              ('rim_full_18_0mm', 9.0, -1.6, 'mm', 18.0),
+              ('rim_full_17_7mm', 8.85, -1.6, 'mm', 17.7),
+              ('rim_full_18_0_ldu', 22.5, -4.0, 'LDU', 45.0),
+          ]
+
+
+          def tag_of(gname):
+              return gname.replace('.obj', '').replace(OBJ_BASE, '').strip('_')
+
+
+          def find_obj(base='input'):
+              for root, dirs, files in os.walk(base):
+                  for f in sorted(files):
+                      if f.lower().endswith('.obj'):
+                          return os.path.join(root, f)
+              return None
+
+
+          def parse_obj_text(path):
+              """Raw text parse: face -> material, keyed by sorted vertex positions."""
+              verts = []
+              cur_mtl = '__NONE__'
+              face_mtl = {}
+              with open(path, 'r', errors='ignore') as fh:
+                  for line in fh:
+                      if line.startswith('v '):
+                          p = line.split()
+                          verts.append((float(p[1]), float(p[2]), float(p[3])))
+                      elif line.startswith('usemtl'):
+                          cur_mtl = line[6:].strip() or '__NONE__'
+                      elif line.startswith('f '):
+                          idx = []
+                          for tok in line.split()[1:]:
+                              s = tok.split('/')[0]
+                              if not s:
+                                  continue
+                              i = int(s)
+                              idx.append(i - 1 if i > 0 else len(verts) + i)
+                          for k in range(1, len(idx) - 1):
+                              a, b, c = idx[0], idx[k], idx[k + 1]
+                              key = tuple(sorted((verts[a], verts[b], verts[c])))
+                              if key not in face_mtl:
+                                  face_mtl[key] = cur_mtl
+              return face_mtl
+
+
+          def load_mtl_blocks(path):
+              blocks = {}
+              if not path or not os.path.isfile(path):
+                  return blocks
+              name = None
+              buf = []
+              with open(path, 'r', errors='ignore') as fh:
+                  for line in fh:
+                      s = line.strip()
+                      if not s:
+                          continue
+                      low = s.lower()
+                      if low.startswith('newmtl'):
+                          if name is not None:
+                              blocks[name] = '\n'.join(buf)
+                          name = s.split(None, 1)[1].strip()
+                          buf = ['newmtl %s' % name]
+                      elif name is not None and not low.startswith(('map_', 'bump_', 'refl', 'norm_', 'disp_')):
+                          buf.append(s)
+              if name is not None:
+                  blocks[name] = '\n'.join(buf)
+              return blocks
+
+
+          def sanitize(name):
+              return ''.join(c if (c.isalnum() or c == '_') else '_' for c in name)[:48]
+
+
+          def main():
+              os.makedirs(OUT, exist_ok=True)
+              if not os.path.exists('input'):
+                  with zipfile.ZipFile(OBJ_BASE + '.zip') as z:
+                      z.extractall('input')
+              objfile = find_obj()
+              if not objfile:
+                  raise SystemExit('FEHLER: keine OBJ-Datei in input/ gefunden')
+
+              scene = trimesh.load(objfile, process=False, force='scene', group_materials=False)
+              print('OBJ file:', objfile, flush=True)
+              print('objects found:', len(scene.geometry), flush=True)
+
+              matched = [g for g in sorted(scene.geometry.keys()) if tag_of(g) == TARGET_TAG]
+              if not matched:
+                  raise SystemExit('FEHLER: Tag %r nicht gefunden. Verfuegbare Tags: %s'
+                                   % (TARGET_TAG, sorted(set(tag_of(g) for g in scene.geometry.keys()))))
+              print('matched geometries:', matched, flush=True)
+
+              R = REGION
+              verts_list = []
+              vtable = {}
+              rfaces = []
+              for gname in matched:
+                  mesh = scene.geometry[gname]
+                  v = mesh.vertices
+                  for tri in mesh.faces:
+                      ps = []
+                      ok = True
+                      for t in tri:
+                          p = (float(v[t][0]), float(v[t][1]), float(v[t][2]))
+                          x, y, z = p
+                          if not (R['wx_min'] <= x <= R['wx_max']
+                                  and math.hypot(y - R['wy'], z - R['wz']) <= R['rmax']):
+                              ok = False
+                              break
+                          ps.append(p)
+                      if not ok:
+                          continue
+                      ids = []
+                      for p in ps:
+                          if p not in vtable:
+                              vtable[p] = len(verts_list)
+                              verts_list.append(p)
+                          ids.append(vtable[p])
+                      rfaces.append((ids[0], ids[1], ids[2]))
+              print('faces in wheel region: %d' % len(rfaces), flush=True)
+
+              parent = {}
+
+              def find(a):
+                  r = a
+                  while parent[r] != r:
+                      r = parent[r]
+                  while parent[a] != r:
+                      parent[a], a = r, parent[a]
+                  return r
+
+              def union(a, b):
+                  ra, rb = find(a), find(b)
+                  if ra != rb:
+                      parent[ra] = rb
+
+              for a, b, c in rfaces:
+                  for i in (a, b, c):
+                      if i not in parent:
+                          parent[i] = i
+                  union(a, b)
+                  union(a, c)
+
+              comps = defaultdict(list)
+              for tri in rfaces:
+                  comps[find(tri[0])].append(tri)
+              pieces = sorted((fs for fs in comps.values() if len(fs) >= MIN_FACES),
+                              key=len, reverse=True)
+              all_faces = [tri for fs in pieces for tri in fs]
+              print('pieces (>= %d faces): %d' % (MIN_FACES, len(pieces)), flush=True)
+              print('piece sizes (desc): %s' % [len(p) for p in pieces], flush=True)
+              print('total faces kept: %d' % len(all_faces), flush=True)
+              if not all_faces:
+                  raise SystemExit('FEHLER: keine Stuecke gefunden')
+
+              face_mtl = parse_obj_text(objfile)
+              mtl_path = os.path.splitext(objfile)[0] + '.mtl'
+              if not os.path.isfile(mtl_path):
+                  cand = os.path.join(os.path.dirname(objfile), OBJ_BASE + '.mtl')
+                  if os.path.isfile(cand):
+                      mtl_path = cand
+              mtl_blocks = load_mtl_blocks(mtl_path)
+
+              by_mat = defaultdict(list)
+              unmatched = 0
+              for a, b, c in all_faces:
+                  key = tuple(sorted((verts_list[a], verts_list[b], verts_list[c])))
+                  m = face_mtl.get(key)
+                  if m is None:
+                      unmatched += 1
+                      m = '_unmatched'
+                  elif m == '__NONE__':
+                      m = '_default'
+                  by_mat[m].append((a, b, c))
+              print('materials: %s' % {m: len(t) for m, t in sorted(by_mat.items())}, flush=True)
+              if unmatched:
+                  print('WARNUNG: %d faces without material match' % unmatched, flush=True)
+
+              used = sorted({i for tri in all_faces for i in tri})
+              xs = [verts_list[i][0] for i in used]
+              x_max = max(xs)
+              x_min = min(xs)
+              R_actual = max(math.hypot(verts_list[i][1] - R['wy'], verts_list[i][2] - R['wz'])
+                             for i in used)
+              print('original: outer diameter %.2f cm, depth %.2f cm (x %.2f .. %.2f)'
+                    % (2 * R_actual, x_max - x_min, x_min, x_max), flush=True)
+
+              index = {i: n for n, i in enumerate(used, 1)}
+
+              def export(prefix, target_radius, z_front, unit, dia):
+                  f = target_radius / R_actual
+                  P = {}
+                  for i in used:
+                      x, y, z = verts_list[i]
+                      P[i] = ((y - R['wy']) * f, (z - R['wz']) * f, (x_max - x) * f + z_front)
+                  with open(os.path.join(OUT, prefix + '.obj'), 'w') as o:
+                      o.write('# Citroen e-C3 2024 - komplette Felge vorne rechts (Objekt %s)\n' % TARGET_TAG)
+                      o.write('# nach Material zusammengefasst; Einheit %s; Aussendurchmesser %s %s\n' % (unit, dia, unit))
+                      o.write('# Achsen: Y oben, Z = Radachse, sichtbare Aussenseite bei z=%.2f %s (-Z)\n' % (z_front, unit))
+                      o.write('mtllib %s.mtl\n' % prefix)
+                      for i in used:
+                          a, b, c = P[i]
+                          o.write('v %.5f %.5f %.5f\n' % (a, b, c))
+                      for mat in sorted(by_mat):
+                          o.write('o %s\nusemtl %s\n' % (sanitize(mat), mat))
+                          for a, b, c in by_mat[mat]:
+                              o.write('f %d %d %d\n' % (index[a], index[b], index[c]))
+                  with open(os.path.join(OUT, prefix + '.mtl'), 'w') as m:
+                      for mat in sorted(by_mat):
+                          blk = mtl_blocks.get(mat)
+                          if blk:
+                              m.write(blk)
+                          else:
+                              m.write('newmtl %s\nKd 0.7 0.7 0.7\nKa 0 0 0\nKs 0.1 0.1 0.1' % mat)
+                          m.write('\n\n')
+                  tris = [tri for mat in sorted(by_mat) for tri in by_mat[mat]]
+                  with open(os.path.join(OUT, prefix + '.stl'), 'wb') as s:
+                      s.write(struct.pack('80s', ('e-C3 rim ' + prefix).encode('ascii')[:80]))
+                      s.write(struct.pack('<I', len(tris)))
+                      for a, b, c in tris:
+                          ax, ay, az = P[a]
+                          bx, by, bz = P[b]
+                          cx, cy, cz = P[c]
+                          ux, uy, uz = bx - ax, by - ay, bz - az
+                          wx, wy2, wz2 = cx - ax, cy - ay, cz - az
+                          nx, ny, nz = uy * wz2 - uz * wy2, uz * wx - ux * wz2, ux * wy2 - uy * wx
+                          ln = math.sqrt(nx * nx + ny * ny + nz * nz)
+                          if ln > 0:
+                              nx /= ln
+                              ny /= ln
+                              nz /= ln
+                          s.write(struct.pack('<3f', nx, ny, nz))
+                          s.write(struct.pack('<9f', ax, ay, az, bx, by, bz, cx, cy, cz))
+                          s.write(struct.pack('<H', 0))
+                  zs = [P[i][2] for i in used]
+                  return dict(files=[prefix + '.obj', prefix + '.mtl', prefix + '.stl'],
+                              unit=unit, outer_diameter=dia, scale_1cm=round(f, 6),
+                              z_front=round(z_front, 3), z_back=round(max(zs), 3),
+                              z_min=round(min(zs), 3), faces=len(tris))
+
+              variants = []
+              for var in VARIANTS:
+                  variants.append(export(*var))
+                  print('exported:', var[0], flush=True)
+
+              summary = dict(
+                  part='Citroen e-C3 2024: komplette Felge vorne rechts (Objekt %s), LEGO 72210a-Stil' % TARGET_TAG,
+                  source=dict(obj=os.path.basename(objfile), geometry_tag=TARGET_TAG,
+                              matched_geometries=matched, region=REGION, min_faces=MIN_FACES,
+                              region_faces=len(rfaces), pieces=len(pieces),
+                              piece_sizes=[len(p) for p in pieces], faces_total=len(all_faces),
+                              vertices=len(used), unmatched_material_faces=unmatched),
+                  original_cm=dict(outer_diameter=round(2 * R_actual, 2),
+                                   depth=round(x_max - x_min, 2),
+                                   x_min=round(x_min, 2), x_max=round(x_max, 2),
+                                   wheel_center_y=R['wy'], wheel_center_z=R['wz']),
+                  materials={m: len(t) for m, t in sorted(by_mat.items())},
+                  ldraw_72210a=dict(outer_dia_ldu=45.0, outer_dia_mm=18.0, lego_dia_mm=17.7,
+                                    z_front_ldu=-4.0, z_backplane_ldu=1.0),
+                  axes='Y oben, Z = Radachse, sichtbare Aussenseite bei z_front (zeigt -Z)',
+                  variants=variants,
+                  notes=['Ventil-Loch bleibt offen (kann auf Wunsch spaeter geschlossen werden)',
+                         'Felge komplett: Scheibe, Ringe, Radschrauben, Nabenkappe, Designteile'])
+              with open(os.path.join(OUT, 'summary.json'), 'w') as fh:
+                  json.dump(summary, fh, indent=1, ensure_ascii=False)
+              print('WROTE output/final/summary.json', flush=True)
+
+
+          if __name__ == '__main__':
+              main()
           PYEOF
           python process_obj.py
       - name: Commit results
@@ -92,5 +316,5 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add output/
-          git commit -m "Process OBJ results" || echo "nothing to commit"
+          git commit -m "Final rim export (72210a style)" || echo "nothing to commit"
           git push
